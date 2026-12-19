@@ -89,7 +89,13 @@ public class MainActivity extends AppCompatActivity {
         BackSpace.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                editTextText.setText((editTextText.getText().toString()).substring(0, editTextText.getText().length() - 1));
+                if (editTextTextState == false) {
+                    editTextText.setText((editTextText.getText().toString()).substring(0, editTextText.getText().length() - 1));
+                    if (editTextText.getText().length() == 0 && editTextTextState == false) {
+                        editTextText.setText("Считай, зайка~");
+                        editTextTextState = true;
+                    }
+                }
             }
         });
 
