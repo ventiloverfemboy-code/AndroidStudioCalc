@@ -16,10 +16,11 @@ import java.math.BigInteger;
 
 public class MainActivity extends AppCompatActivity {
 
-    TextView resultTextView;
-    EditText editTextText;
-    Button AnswerButton, button0, button1 ,button2 ,button3 ,button4 ,button5 ,button6, button7, button8, button9, buttonPlus, buttonMinus, clearbutton, buttonMulti, buttonDivin;
+    TextView resultTextView, editTextText;
 
+    Button AnswerButton, button0, button1 ,button2 ,button3 ,button4 ,button5 ,button6, button7, button8, button9, buttonPlus, buttonMinus, clearbutton, buttonMulti, buttonDivin, BackSpace;
+
+    boolean editTextTextState = true;
     @SuppressLint("MissingInflatedId")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -44,14 +45,19 @@ public class MainActivity extends AppCompatActivity {
         button6 = findViewById(R.id.button6);
         button7 = findViewById(R.id.button7);
         button8 = findViewById(R.id.button8);
-        button9 = findViewById(R.id.button9);
+        button9 = findViewById(R.id.button4);
         buttonPlus = findViewById(R.id.buttonPlus);
         buttonMinus = findViewById(R.id.buttonMinus);
         buttonMulti = findViewById(R.id.buttonMulti);
         buttonDivin = findViewById(R.id.buttonDivin);
         clearbutton = findViewById(R.id.clearbutton);
+        BackSpace = findViewById(R.id.BackSpace);
 
         View.OnClickListener appendListener = v -> {
+            if(editTextTextState==true){
+                editTextText.setText("");
+                editTextTextState = false;
+            }
             Button b = (Button) v;
             editTextText.append(b.getText().toString());
         };
@@ -75,25 +81,37 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onClick(View v) {
                 resultTextView.setText("Итог: ");
-                editTextText.setText("");
+                editTextText.setText("Считай, зайка~");
+                editTextTextState = true;
             }
         });
+
+        BackSpace.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                editTextText.setText((editTextText.getText().toString()).substring(0, editTextText.getText().length() - 1));
+            }
+        });
+
 
         AnswerButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 String task = editTextText.getText().toString();
                 try {
-                    BigInteger res = calculate(task);
-                    resultTextView.setText("Итог: " + String.valueOf(res));
+                    String res = calculate(task);
+                    resultTextView.setText("Итог: " + res);
                 } catch (IllegalArgumentException e) {
                     resultTextView.setText("Ошибка: " + e.getMessage());
                 }
             }
         });
     }
-    public static BigInteger calculate(String str){
+    public static String calculate(String str){
+        BigInteger remainLen = new BigInteger("100000000");
         BigInteger minusOne = new BigInteger("-1");
+        BigInteger remain = new BigInteger("0");
+        BigInteger remainNext = new BigInteger("0");
         int i = 0;
         int n = str.length();
         boolean negative = false;
@@ -113,47 +131,84 @@ public class MainActivity extends AppCompatActivity {
             i++;
             next = readNum(str, i);
             i += digitalLen(str, i);
-            if(i<n){
-                char op2 = str.charAt(i);
-                while(op2=='*' && i < n){
-                    i++;
-                    BigInteger next2 = readNum(str, i);
-                    i += digitalLen(str, i);
-                    next = next.multiply(next2);
-                    if(i<n){
-                        op2 = str.charAt(i);
-                    }
-                }
-                while(op2=='/' && i < n){
-                    i++;
-                    BigInteger next2 = readNum(str, i);
-                    if(next2 == BigInteger.ZERO){
-                        throw new IllegalArgumentException("На ноль делить нельзя, глупенький~");
-                    }
-                    i += digitalLen(str, i);
-                    next = next.divide(next2);
-                    if(i<n){
-                        op2 = str.charAt(i);
-                    }
-                }
-            }
-            if(op1 == '+'){
-                result = result.add(next);
-            }
-            else if(op1 == '-'){
-                result = result.subtract(next);
-            }
-            else if(op1 == '*'){
-                result = result.multiply(next);
-            }else if(op1 == '/'){
+            if (op1 == '/'){
                 if(next == BigInteger.ZERO){
                     throw new IllegalArgumentException("На ноль делить нельзя, глупенький~");
                 }
-                result = result.divide(next);
+                next = next.multiply(remainLen).add(remainNext);
+                BigInteger resultV = result;
+                BigInteger remainV = remain;
+                result = resultV.multiply(remainLen).add(remainV).divide(next);
+                remain = resultV.multiply(remainLen).add(remainV).remainder(next).divide(next.divide(remainLen));
+                remainNext = BigInteger.ZERO;
+            }else{
+                if(i<n){
+                    char op2 = str.charAt(i);
+                    while(op2=='*' && i < n){
+                        i++;
+                        BigInteger next2 = readNum(str, i);
+                        i += digitalLen(str, i);
+                        next = next.multiply(remainLen).add(remainNext).multiply(next2);
+                        remainNext = next.remainder(remainLen);
+                        next = next.divide(remainLen);
+                        if(i<n){
+                            op2 = str.charAt(i);
+                        }
+                    }
+                    while(op2=='/' && i < n){
+                        i++;
+                        BigInteger next2 = readNum(str, i);
+                        if(next2 == BigInteger.ZERO){
+                            throw new IllegalArgumentException("На ноль делить нельзя, глупенький~");
+                        }
+                        i += digitalLen(str, i);
+                        next = next.multiply(remainLen).add(remainNext).divide(next2);
+                        remainNext = next.remainder(remainLen);
+                        next = next.divide(remainLen);
+                        if(i<n){
+                            op2 = str.charAt(i);
+                        }
+                    }
+                }
+                if(op1 == '+'){
+                    remain = remain.add(remainNext);
+                    result = result.multiply(remainLen).add(remain);
+                    remain = result.remainder(remainLen);
+                    result = result.divide(remainLen).add(next);
+                    remainNext = BigInteger.ZERO;
+                }
+                else if(op1 == '-'){
+                    remain = remain.subtract(remainNext);
+                    result = result.multiply(remainLen).add(remain);
+                    remain = result.remainder(remainLen);
+                    result = result.divide(remainLen).subtract(next);
+                    remainNext = BigInteger.ZERO;
+                }
+                else if(op1 == '*'){
+                    next = next.multiply(remainLen).add(remainNext);
+                    result = result.multiply(remainLen).add(remain).multiply(next);
+                    remain = result.divide(remainLen).remainder(remainLen);
+                    result = result.divide(remainLen).divide(remainLen);
+                    remainNext = BigInteger.ZERO;
+                }else if(op1 == '/'){
+                    if(next == BigInteger.ZERO){
+                        throw new IllegalArgumentException("На ноль делить нельзя, глупенький~");
+                    }
+                    next = next.multiply(remainLen).add(remainNext);
+                    BigInteger resultV = result;
+                    BigInteger remainV = remain;
+                    result = resultV.multiply(remainLen).add(remainV).divide(next);
+                    remain = resultV.multiply(remainLen).add(remainV).remainder(next).divide(next.divide(remainLen));
+                    remainNext = BigInteger.ZERO;
+                }
             }
         }
-
-        return result;
+        if (remain == BigInteger.ZERO) {
+            return String.valueOf(result);
+        }
+        else{
+            return String.valueOf(result + "," + remain);
+        }
     }
     public static BigInteger readNum(String str, int start){
         BigInteger num = BigInteger.ZERO;
@@ -163,7 +218,6 @@ public class MainActivity extends AppCompatActivity {
             num = (num.multiply(ten)).add(BigInteger.valueOf(str.charAt(i)-'0'));
             i++;
         }
-        System.out.println(num);
         return num;
     }
     public static int digitalLen(String str, int start){
